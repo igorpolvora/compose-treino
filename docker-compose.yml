@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17
+    container_name: pg-treino
+    environment:
+      POSTGRES_PASSWORD: treino123
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg-treino-dados:/var/lib/postgresql/data
+
+volumes:
+  pg-treino-dados:
+    external: true
