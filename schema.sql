@@ -1,19 +1,29 @@
 CREATE TABLE hotel (
+  id         SERIAL PRIMARY KEY,
+  nome       VARCHAR(120) NOT NULL,
+  cnpj       CHAR(14) UNIQUE,
+  endereco   TEXT,
+  telefone   VARCHAR(20),
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE setor (
   id        SERIAL PRIMARY KEY,
-  nome      VARCHAR(120) NOT NULL,
-  cnpj      CHAR(14) UNIQUE,
-  endereco  TEXT,
-  telefone  VARCHAR(20)
+  hotel_id  INT NOT NULL REFERENCES hotel(id),
+  nome      VARCHAR(60) NOT NULL,
+  UNIQUE (hotel_id, nome)
 );
 
 CREATE TABLE funcionario (
   id          SERIAL PRIMARY KEY,
   hotel_id    INT NOT NULL REFERENCES hotel(id),
+  setor_id    INT NOT NULL REFERENCES setor(id),
   nome        VARCHAR(120) NOT NULL,
   email       VARCHAR(160) NOT NULL UNIQUE,
   senha_hash  TEXT NOT NULL,
-  cargo       VARCHAR(40) NOT NULL
+  ativo       BOOLEAN NOT NULL DEFAULT true
 );
+
 
 CREATE TABLE espaco (
   id        SERIAL PRIMARY KEY,
@@ -24,51 +34,31 @@ CREATE TABLE espaco (
   UNIQUE (hotel_id, nome)
 );
 
-CREATE TABLE turno (
-  id             SERIAL PRIMARY KEY,
-  hotel_id       INT NOT NULL REFERENCES hotel(id),
-  nome           VARCHAR(20) NOT NULL,
-  hora_inicio    TIME NOT NULL,
-  hora_fim       TIME NOT NULL
+CREATE TABLE pendencia (
+  id                SERIAL PRIMARY KEY,
+  hotel_id          INT NOT NULL REFERENCES hotel(id),
+  titulo            VARCHAR(150) NOT NULL,
+  descricao         TEXT,
+  categoria         VARCHAR(30) NOT NULL CHECK (categoria IN ('manutencao','limpeza','achados_perdidos','hospede','outro')),
+  prioridade        VARCHAR(10) NOT NULL DEFAULT 'normal' CHECK (prioridade IN ('baixa','normal','urgente')),
+  status            VARCHAR(20) NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta','em_andamento','concluida')),
+  setor_destino_id  INT NOT NULL REFERENCES setor(id),
+  espaco_id         INT REFERENCES espaco(id),
+  criado_por_id     INT NOT NULL REFERENCES funcionario(id),
+  responsavel_id    INT REFERENCES funcionario(id),
+  prazo             TIMESTAMPTZ,
+  criado_em         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  concluido_em      TIMESTAMPTZ
 );
 
-CREATE TABLE ocorrencia (
-  id             SERIAL PRIMARY KEY,
-  hotel_id       INT NOT NULL REFERENCES hotel(id),
-  espaco_id      INT REFERENCES espaco(id),
-  criado_por_id  INT NOT NULL REFERENCES funcionario(id),
-  titulo         VARCHAR(120) NOT NULL,
-  descricao      TEXT,
-  status         VARCHAR(20) NOT NULL DEFAULT 'aberta'
-                 CHECK (status IN ('aberta','em_andamento','resolvida')),
-  prioridade     VARCHAR(10) NOT NULL DEFAULT 'media'
-                 CHECK (prioridade IN ('baixa','media','alta')),
-  prazo          TIMESTAMPTZ,
-  criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE comentario (
-  id              SERIAL PRIMARY KEY,
-  ocorrencia_id   INT NOT NULL REFERENCES ocorrencia(id) ON DELETE CASCADE,
-  funcionario_id  INT NOT NULL REFERENCES funcionario(id),
-  texto           TEXT NOT NULL,
-  criado_em       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE passagem_turno (
-  id                 SERIAL PRIMARY KEY,
-  turno_id           INT NOT NULL REFERENCES turno(id),
-  data_referencia    DATE NOT NULL,
-  entregue_por_id    INT NOT NULL REFERENCES funcionario(id),
-  recebido_por_id    INT REFERENCES funcionario(id),
-  resumo             TEXT,
-  criado_em          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (turno_id, data_referencia)
-);
-
-CREATE TABLE passagem_ocorrencia (
-  passagem_id    INT NOT NULL REFERENCES passagem_turno(id) ON DELETE CASCADE,
-  ocorrencia_id  INT NOT NULL REFERENCES ocorrencia(id),
-  observacao     TEXT,
-  PRIMARY KEY (passagem_id, ocorrencia_id)
+CREATE TABLE pendencia_historico (
+  id               SERIAL PRIMARY KEY,
+  pendencia_id     INT NOT NULL REFERENCES pendencia(id),
+  funcionario_id   INT NOT NULL REFERENCES funcionario(id),
+  acao             VARCHAR(20) NOT NULL CHECK (acao IN ('criou','assumiu','mudou_status','comentou')),
+  status_anterior  VARCHAR(20),
+  status_novo      VARCHAR(20),
+  comentario       TEXT,
+  criado_em        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
